@@ -1,0 +1,192 @@
+local Player = game.Players.LocalPlayer
+local CoreGui = game:GetService("CoreGui")
+local UserInputService = game:GetService("UserInputService")
+
+-- Cleanup
+if CoreGui:FindFirstChild("ProxubaHub") then CoreGui.ProxubaHub:Destroy() end
+
+local isActive = false
+local animKiller = nil
+
+-- UI Utility: Create Rainbow Stroke
+local function addRainbow(obj)
+	local stroke = Instance.new("UIStroke")
+	stroke.Thickness = 2.5
+	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	stroke.Parent = obj
+	task.spawn(function()
+		local c = 0
+		while task.wait() do
+			stroke.Color = Color3.fromHSV(c, 1, 1)
+			c = c + (1/255)
+			if c >= 1 then c = 0 end
+		end
+	end)
+end
+
+-- UI Utility: Make Draggable
+local function makeDraggable(frame)
+	local dragging, dragInput, dragStart, startPos
+	frame.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			dragging = true
+			dragStart = input.Position
+			startPos = frame.Position
+		end
+	end)
+	frame.InputChanged:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+			dragInput = input
+		end
+	end)
+	UserInputService.InputChanged:Connect(function(input)
+		if input == dragInput and dragging then
+			local delta = input.Position - dragStart
+			frame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+		end
+	end)
+	UserInputService.InputEnded:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			dragging = false
+		end
+	end)
+end
+
+-- MAIN GUI
+local sg = Instance.new("ScreenGui")
+sg.Name = "ProxubaHub"
+sg.Parent = CoreGui
+sg.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+
+-- 1. SELECTION SCREEN
+local selectFrame = Instance.new("Frame")
+selectFrame.Size = UDim2.new(0, 300, 0, 180)
+selectFrame.Position = UDim2.new(0.5, -150, 0.5, -90)
+selectFrame.BackgroundColor3 = Color3.fromRGB(10, 10, 10)
+selectFrame.Parent = sg
+addRainbow(selectFrame)
+Instance.new("UICorner", selectFrame).CornerRadius = UDim.new(0, 10)
+
+local selTitle = Instance.new("TextLabel")
+selTitle.Size = UDim2.new(1, 0, 0, 50)
+selTitle.Text = "What device do you play on?"
+selTitle.TextColor3 = Color3.new(1, 1, 1)
+selTitle.BackgroundTransparency = 1
+selTitle.Font = Enum.Font.GothamBold
+selTitle.TextSize = 18
+selTitle.Parent = selectFrame
+
+local function createBtn(name, pos, parent)
+	local b = Instance.new("TextButton")
+	b.Size = UDim2.new(0, 110, 0, 45)
+	b.Position = pos
+	b.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+	b.Text = name
+	b.TextColor3 = Color3.new(1, 1, 1)
+	b.Font = Enum.Font.Gotham
+	b.TextSize = 16
+	b.Parent = parent
+	Instance.new("UICorner", b).CornerRadius = UDim.new(0, 8)
+	return b
+end
+
+local pcBtn = createBtn("PC", UDim2.new(0.1, 0, 0.55, 0), selectFrame)
+local mobBtn = createBtn("Mobile", UDim2.new(0.55, 0, 0.55, 0), selectFrame)
+
+-- 2. MAIN HUB (DRAGGABLE)
+local mainHub = Instance.new("Frame")
+mainHub.Visible = false
+mainHub.Size = UDim2.new(0, 220, 0, 130)
+mainHub.Position = UDim2.new(0.5, -110, 0.2, 0)
+mainHub.BackgroundColor3 = Color3.fromRGB(15, 15, 15)
+mainHub.Parent = sg
+addRainbow(mainHub)
+Instance.new("UICorner", mainHub).CornerRadius = UDim.new(0, 10)
+makeDraggable(mainHub)
+
+local hubTitle = Instance.new("TextLabel")
+hubTitle.Size = UDim2.new(1, 0, 0, 40)
+hubTitle.Text = "Proxuba's Unwalk"
+hubTitle.TextColor3 = Color3.new(1, 1, 1)
+hubTitle.BackgroundTransparency = 1
+hubTitle.Font = Enum.Font.GothamBold
+hubTitle.TextSize = 18
+hubTitle.Parent = mainHub
+
+local unwalkBtn = Instance.new("TextButton")
+unwalkBtn.Size = UDim2.new(0.85, 0, 0, 50)
+unwalkBtn.Position = UDim2.new(0.075, 0, 0.45, 0)
+unwalkBtn.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
+unwalkBtn.Text = "unwalk"
+unwalkBtn.TextColor3 = Color3.fromRGB(255, 50, 50) -- Red
+unwalkBtn.Font = Enum.Font.GothamBold
+unwalkBtn.TextSize = 22
+unwalkBtn.Parent = mainHub
+Instance.new("UICorner", unwalkBtn).CornerRadius = UDim.new(0, 8)
+
+-- 3. HIDE BUTTON (TOP LEFT CORNER)
+local toggleBtn = Instance.new("TextButton")
+toggleBtn.Name = "HideButton"
+toggleBtn.Size = UDim2.new(0, 50, 0, 50)
+-- Positioned at top-left with a 10px margin
+toggleBtn.Position = UDim2.new(0, 10, 0, 10)
+toggleBtn.BackgroundColor3 = Color3.fromRGB(10, 10, 10)
+toggleBtn.Text = "H"
+toggleBtn.TextColor3 = Color3.new(1, 1, 1)
+toggleBtn.Font = Enum.Font.GothamBold
+toggleBtn.TextSize = 20
+toggleBtn.Visible = false
+toggleBtn.Parent = sg
+addRainbow(toggleBtn)
+Instance.new("UICorner", toggleBtn).CornerRadius = UDim.new(0, 10)
+
+-- NOTIFICATION SYSTEM
+local function notify(txt, color)
+	game:GetService("StarterGui"):SetCore("SendNotification", {
+		Title = "Proxuba Hub",
+		Text = txt,
+		Duration = 4
+	})
+end
+
+-- CORE LOGIC
+local function toggleUnwalk()
+	local char = Player.Character or Player.CharacterAdded:Wait()
+	local hum = char:WaitForChild("Humanoid")
+	isActive = not isActive
+	
+	if isActive then
+		unwalkBtn.TextColor3 = Color3.fromRGB(50, 255, 50) -- Green
+		for _, t in pairs(hum:GetPlayingAnimationTracks()) do t:Stop() end
+		animKiller = hum.AnimationPlayed:Connect(function(t) t:Stop() end)
+	else
+		unwalkBtn.TextColor3 = Color3.fromRGB(255, 50, 50) -- Red
+		if animKiller then animKiller:Disconnect() end
+		hum:ChangeState(Enum.HumanoidStateType.Running)
+	end
+end
+
+-- BUTTON EVENTS
+pcBtn.MouseButton1Click:Connect(function()
+	selectFrame.Visible = false
+	mainHub.Visible = true
+	notify("Press Left Ctrl to Hide/Show")
+end)
+
+mobBtn.MouseButton1Click:Connect(function()
+	selectFrame.Visible = false
+	mainHub.Visible = true
+	toggleBtn.Visible = true
+	notify("Use the 'H' button (Top Left) to Hide/Show")
+end)
+
+unwalkBtn.MouseButton1Click:Connect(toggleUnwalk)
+toggleBtn.MouseButton1Click:Connect(function() 
+	mainHub.Visible = not mainHub.Visible 
+end)
+
+UserInputService.InputBegan:Connect(function(input, gpe)
+	if not gpe and input.KeyCode == Enum.KeyCode.LeftControl then
+		mainHub.Visible = not mainHub.Visible
+	end
+end)
